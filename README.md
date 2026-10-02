@@ -1,0 +1,58 @@
+# gridradar-api
+
+Client Python e server MCP per l'API pubblica di GridRadar.
+
+La documentazione delle chiamate disponibili è su
+`https://api.gridradar.it/public/docs` (schema OpenAPI:
+`https://api.gridradar.it/public/openapi.json`).
+
+## Chiave API
+
+Crea una chiave personale in **Amministrazione → Chiavi API** (la funzione deve
+essere attiva per la tua organizzazione). La chiave inizia con `gispv_` e viene
+mostrata una sola volta.
+
+| Variabile | Obbligatoria | Descrizione |
+|-----------|--------------|-------------|
+| `GRIDRADAR_API_KEY` | sì | Chiave personale `gispv_…` |
+| `GRIDRADAR_ORG_ID` | no | Organizzazione predefinita per le chiamate `/orgs/{org_id}/…` (inviata anche come `X-Org-Id`) |
+| `GRIDRADAR_API_URL` | no | Default `https://api.gridradar.it` |
+
+## Client Python
+
+```python
+from gridradar_api import GridRadarClient
+
+with GridRadarClient() as client:
+    print(client.list_orgs())
+    particella = client.search_particella("L219", "12", "34")
+    saturazione = client.get_edist_saturation("TO")
+```
+
+## Server MCP
+
+Dopo `pip install gridradar-api`, aggiungi al client MCP:
+
+```json
+{
+  "mcpServers": {
+    "gridradar": {
+      "command": "gridradar-mcp",
+      "env": { "GRIDRADAR_API_KEY": "gispv_…", "GRIDRADAR_ORG_ID": "1" }
+    }
+  }
+}
+```
+
+Il server espone solo le chiamate dell'API pubblica: catasto, E-Distribuzione,
+catalogo GIS, misure, analisi di pendenza, disegni e asset della mappa.
+
+## Sviluppo
+
+```bash
+uv sync --extra dev && uv run pytest
+```
+
+Ogni metodo di `client.py` deve corrispondere a un'operazione in
+`backend/gispv_backend/public_api.py`; `backend/tests/test_public_api.py`
+fallisce altrimenti.
