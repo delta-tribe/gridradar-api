@@ -3,7 +3,10 @@ name = "gridradar-api"
 version = "0.1.0"
 description = "Client Python e server MCP per l'API pubblica di GridRadar"
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
+authors = [{ name = "Delta Tribe", email = "contact@deltatribe.it" }]
 dependencies = [
     "httpx>=0.28.1",
     "mcp>=2.2.0",
@@ -11,6 +14,11 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0.0"]
+
+[project.urls]
+Homepage = "https://gridradar.it"
+Documentation = "https://api.gridradar.it/public/docs"
+Repository = "https://github.com/delta-tribe/gridradar-api"
 
 [project.scripts]
 gridradar-mcp = "gridradar_api.mcp_server:main"

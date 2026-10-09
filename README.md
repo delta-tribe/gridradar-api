@@ -1,5 +1,7 @@
 # gridradar-api
 
+> Questo repository è un mirror in sola lettura, generato automaticamente. Pull request e issue aperte qui non vengono lette: per segnalazioni scrivi al supporto GridRadar (contact@deltatribe.it).
+
 Client Python e server MCP per l'API pubblica di GridRadar.
 
 La documentazione delle chiamate disponibili è su
@@ -53,6 +55,12 @@ catalogo GIS, misure, analisi di pendenza, disegni e asset della mappa.
 uv sync --extra dev && uv run pytest
 ```
 
-Ogni metodo di `client.py` deve corrispondere a un'operazione in
-`backend/gispv_backend/public_api.py`; `backend/tests/test_public_api.py`
-fallisce altrimenti.
+Ogni metodo di `client.py` deve corrispondere a un'operazione pubblicata in
+`https://api.gridradar.it/public/openapi.json`.
+
+Le release partono dai tag `vX.Y.Z` (la versione deve coincidere con
+`pyproject.toml`) e vengono pubblicate su PyPI.
+
+## Licenza
+
+MIT. Vedi `LICENSE`.
