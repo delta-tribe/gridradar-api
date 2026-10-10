@@ -12,10 +12,14 @@ from .client import GridRadarClient
 mcp = MCPServer(
     name="gridradar",
     instructions=(
-        "GridRadar public API: organization and member management, map drawings "
-        "and uploaded assets, cadastral visure (SISTER). Authenticates with "
-        "GRIDRADAR_API_KEY. Org-scoped tools take org_id, falling back to "
-        "GRIDRADAR_ORG_ID; call list_orgs to find it."
+        "GridRadar public API: organization and member management, layer catalog "
+        "metadata (ids, descriptions, reference geoportals — never WMS/ArcGIS "
+        "connection URLs), layer selections, map drawings and uploaded assets, "
+        "cadastral visure (SISTER). Authenticates with GRIDRADAR_API_KEY. "
+        "Org-scoped tools take org_id, falling back to GRIDRADAR_ORG_ID; call "
+        "list_orgs to find it. To build a selection from a user query: call "
+        "list_catalog_layers, pick matching layer ids, then "
+        "create_layer_selection."
     ),
 )
 
@@ -58,6 +62,58 @@ def add_member(payload: dict[str, Any], org_id: int | None = None) -> str:
 def get_subscription(org_id: int | None = None) -> str:
     """Return the organization's subscription summary."""
     return _call("get_subscription", org_id=org_id)
+
+
+@mcp.tool()
+def get_catalog() -> str:
+    """Return the layer catalog tree (metadata only: no WMS/ArcGIS service URLs)."""
+    return _call("get_catalog")
+
+
+@mcp.tool()
+def list_catalog_layers() -> str:
+    """Flat list of layers: id, name, description, source_url, source_name.
+
+    Use this to discover which layers match a user query before creating a
+    layer selection. source_url is the reference geoportal page, not a GIS endpoint.
+    """
+    return _call("list_catalog_layers")
+
+
+@mcp.tool()
+def get_catalog_version() -> str:
+    """Return the catalog version hash (reload get_catalog when it changes)."""
+    return _call("get_catalog_version")
+
+
+@mcp.tool()
+def list_layer_selections(org_id: int | None = None) -> str:
+    """List personal and organization layer selections (saved layer id presets)."""
+    return _call("list_layer_selections", org_id=org_id)
+
+
+@mcp.tool()
+def create_layer_selection(payload: dict[str, Any], org_id: int | None = None) -> str:
+    """Create a layer selection from layer ids.
+
+    Payload: name, scope ('personal' or 'organization'), layer_ids (list of
+    catalog ids), optional description and layer_opacities.
+    """
+    return _call("create_layer_selection", payload, org_id=org_id)
+
+
+@mcp.tool()
+def update_layer_selection(
+    selection_id: int, payload: dict[str, Any], org_id: int | None = None
+) -> str:
+    """Update a layer selection (name, description, layer_ids, opacities)."""
+    return _call("update_layer_selection", selection_id, payload, org_id=org_id)
+
+
+@mcp.tool()
+def delete_layer_selection(selection_id: int, org_id: int | None = None) -> str:
+    """Delete a layer selection."""
+    return _call("delete_layer_selection", selection_id, org_id=org_id)
 
 
 @mcp.tool()

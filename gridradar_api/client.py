@@ -156,6 +156,94 @@ class GridRadarClient:
         org = self._org(org_id)
         return self._request("GET", f"/orgs/{org}/subscription", org_id=org)
 
+    # Layer catalog (metadata only — no WMS/ArcGIS connection URLs)
+
+    def get_catalog(self) -> dict[str, Any]:
+        """Return the layer catalog tree (ids, names, descriptions, geoportal pages)."""
+        return self._request("GET", "/gis/catalog")
+
+    def get_catalog_version(self) -> dict[str, Any]:
+        """Return the current catalog version hash."""
+        return self._request("GET", "/gis/catalog/version")
+
+    def list_catalog_layers(self) -> list[dict[str, Any]]:
+        """Flatten the catalog to layer rows for search and selection building.
+
+        Each row includes ``id``, ``name``, ``description``, ``source_url``
+        (reference geoportal page when known), plus ``source_id`` /
+        ``source_name`` and optional subgroup fields. No service endpoints.
+        """
+        catalog = self.get_catalog()
+        rows: list[dict[str, Any]] = []
+        for source in catalog.get("sources") or []:
+            source_id = source.get("id")
+            source_name = source.get("name")
+            for layer in source.get("layers") or []:
+                rows.append(
+                    {
+                        "id": layer.get("id"),
+                        "name": layer.get("name"),
+                        "description": layer.get("description"),
+                        "source_url": layer.get("source_url"),
+                        "source_id": source_id,
+                        "source_name": source_name,
+                        "subgroup_id": None,
+                        "subgroup_name": None,
+                        "enabled": layer.get("enabled", True),
+                    }
+                )
+            for subgroup in source.get("subgroups") or []:
+                for layer in subgroup.get("layers") or []:
+                    rows.append(
+                        {
+                            "id": layer.get("id"),
+                            "name": layer.get("name"),
+                            "description": layer.get("description"),
+                            "source_url": layer.get("source_url"),
+                            "source_id": source_id,
+                            "source_name": source_name,
+                            "subgroup_id": subgroup.get("id"),
+                            "subgroup_name": subgroup.get("name"),
+                            "enabled": layer.get("enabled", True),
+                        }
+                    )
+        return rows
+
+    # Layer selections (saved collections of layer ids)
+
+    def list_layer_selections(self, org_id: int | None = None) -> dict[str, Any]:
+        """List personal and organization layer selections."""
+        org = self._org(org_id)
+        return self._request("GET", f"/orgs/{org}/layer-selections", org_id=org)
+
+    def create_layer_selection(
+        self, payload: dict[str, Any], org_id: int | None = None
+    ) -> dict[str, Any]:
+        """Create a layer selection. Payload matches ``LayerSelectionCreateRequest``."""
+        org = self._org(org_id)
+        return self._request(
+            "POST", f"/orgs/{org}/layer-selections", org_id=org, json=payload
+        )
+
+    def update_layer_selection(
+        self, selection_id: int, payload: dict[str, Any], org_id: int | None = None
+    ) -> dict[str, Any]:
+        """Update a layer selection."""
+        org = self._org(org_id)
+        return self._request(
+            "PATCH",
+            f"/orgs/{org}/layer-selections/{selection_id}",
+            org_id=org,
+            json=payload,
+        )
+
+    def delete_layer_selection(self, selection_id: int, org_id: int | None = None) -> None:
+        """Delete a layer selection."""
+        org = self._org(org_id)
+        self._request(
+            "DELETE", f"/orgs/{org}/layer-selections/{selection_id}", org_id=org
+        )
+
     # Map drawings
 
     def get_drawings(self, org_id: int | None = None) -> dict[str, Any]:

@@ -58,6 +58,94 @@ def test_org_scoped_call_uses_default_org_as_path_and_header():
     assert json.loads(request.content) == {"name": "site"}
 
 
+def test_list_catalog_layers_flattens_tree_without_service_urls():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == "/gis/catalog"
+        return httpx.Response(
+            200,
+            json={
+                "catalog_version": "abc",
+                "sources": [
+                    {
+                        "id": "example_source",
+                        "name": "Example Geoportal",
+                        "layers": [
+                            {
+                                "id": "example_layer",
+                                "name": "Example layer",
+                                "description": "Demo description",
+                                "source_url": "https://example.com/geoportal",
+                                "enabled": True,
+                            }
+                        ],
+                        "subgroups": [
+                            {
+                                "id": "sg1",
+                                "name": "Subgroup",
+                                "layers": [
+                                    {
+                                        "id": "nested_layer",
+                                        "name": "Nested",
+                                        "description": None,
+                                        "source_url": None,
+                                        "enabled": True,
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+
+    with _client(handler) as client:
+        rows = client.list_catalog_layers()
+
+    assert rows == [
+        {
+            "id": "example_layer",
+            "name": "Example layer",
+            "description": "Demo description",
+            "source_url": "https://example.com/geoportal",
+            "source_id": "example_source",
+            "source_name": "Example Geoportal",
+            "subgroup_id": None,
+            "subgroup_name": None,
+            "enabled": True,
+        },
+        {
+            "id": "nested_layer",
+            "name": "Nested",
+            "description": None,
+            "source_url": None,
+            "source_id": "example_source",
+            "source_name": "Example Geoportal",
+            "subgroup_id": "sg1",
+            "subgroup_name": "Subgroup",
+            "enabled": True,
+        },
+    ]
+
+
+def test_create_layer_selection_posts_org_path():
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        return httpx.Response(201, json={"id": 9, "layer_ids": ["example_layer"]})
+
+    payload = {
+        "name": "Demo",
+        "scope": "personal",
+        "layer_ids": ["example_layer"],
+    }
+    with _client(handler, org_id=2) as client:
+        client.create_layer_selection(payload)
+
+    assert seen[0].url.path == "/orgs/2/layer-selections"
+    assert json.loads(seen[0].content) == payload
+
+
 def test_org_scoped_call_without_org_fails_before_request():
     def handler(_request: httpx.Request) -> httpx.Response:
         raise AssertionError("no request expected")
@@ -111,6 +199,14 @@ def test_mcp_server_registers_tools():
     from gridradar_api.mcp_server import mcp
 
     names = {tool.name for tool in asyncio.run(mcp.list_tools())}
-    assert {"list_orgs", "get_drawings", "search_visura", "get_visura_quota"} <= names
+    assert {
+        "list_orgs",
+        "list_catalog_layers",
+        "create_layer_selection",
+        "get_drawings",
+        "search_visura",
+        "get_visura_quota",
+    } <= names
     assert "get_edist_saturation" not in names
     assert "search_particella" not in names
+    assert "resolve_catalog" not in names

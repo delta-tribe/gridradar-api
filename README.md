@@ -27,7 +27,14 @@ from gridradar_api import GridRadarClient
 
 with GridRadarClient() as client:
     print(client.list_orgs())
-    drawings = client.get_drawings()
+    layers = client.list_catalog_layers()
+    client.create_layer_selection(
+        {
+            "name": "Example selection",
+            "scope": "personal",
+            "layer_ids": [layers[0]["id"]],
+        }
+    )
     job = client.search_visura(
         {
             "province": "EXAMPLE",
@@ -38,6 +45,10 @@ with GridRadarClient() as client:
         }
     )
 ```
+
+`list_catalog_layers` returns metadata only (`id`, `name`, `description`,
+`source_url` for the reference geoportal, source name). It never returns
+WMS/ArcGIS service URLs.
 
 ## Server MCP
 
@@ -55,7 +66,8 @@ Dopo `pip install gridradar-api`, aggiungi al client MCP:
 ```
 
 Il server espone solo le chiamate dell'API pubblica: organizzazioni e membri,
-disegni e asset della mappa, visure catastali.
+catalogo layer (metadati), selezioni layer, disegni e asset della mappa,
+visure catastali.
 
 ## Sviluppo
 

@@ -1,6 +1,6 @@
 [project]
 name = "gridradar-api"
-version = "0.2.0"
+version = "0.3.0"
 description = "Client Python e server MCP per l'API pubblica di GridRadar"
 readme = "README.md"
 license = "MIT"
