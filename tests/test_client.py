@@ -16,21 +16,29 @@ def _client(handler, org_id: int | None = None) -> GridRadarClient:
     return GridRadarClient(config, transport=httpx.MockTransport(handler))
 
 
-def test_sends_bearer_key_and_query_params():
+def test_sends_bearer_key_and_org_header_for_visura():
     seen: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
         seen.append(request)
-        return httpx.Response(200, json={"ok": True})
+        return httpx.Response(202, json={"job_id": "job-1", "status": "queued"})
 
-    with _client(handler) as client:
-        client.search_particella("L219", "12", "34")
+    payload = {
+        "province": "EXAMPLE",
+        "municipality": "Example Town",
+        "tipo_catasto": "F",
+        "sheet": "1",
+        "parcel": "2",
+    }
+    with _client(handler, org_id=3) as client:
+        client.search_visura(payload)
 
     request = seen[0]
     assert request.headers["Authorization"] == "Bearer gispv_test"
-    assert "X-Org-Id" not in request.headers
-    assert request.url.path == "/catasto/ricerca"
-    assert dict(request.url.params) == {"comune": "L219", "foglio": "12", "particella": "34"}
+    assert request.headers["X-Org-Id"] == "3"
+    assert request.method == "POST"
+    assert request.url.path == "/sister/cadastral/search"
+    assert json.loads(request.content) == payload
 
 
 def test_org_scoped_call_uses_default_org_as_path_and_header():
@@ -41,13 +49,13 @@ def test_org_scoped_call_uses_default_org_as_path_and_header():
         return httpx.Response(201, json={"id": 1})
 
     with _client(handler, org_id=7) as client:
-        client.create_measurement({"name": "m"})
+        client.create_drawing_collection({"name": "site"})
 
     request = seen[0]
     assert request.method == "POST"
-    assert request.url.path == "/orgs/7/measurements"
+    assert request.url.path == "/orgs/7/map-drawings/collections"
     assert request.headers["X-Org-Id"] == "7"
-    assert json.loads(request.content) == {"name": "m"}
+    assert json.loads(request.content) == {"name": "site"}
 
 
 def test_org_scoped_call_without_org_fails_before_request():
@@ -55,7 +63,7 @@ def test_org_scoped_call_without_org_fails_before_request():
         raise AssertionError("no request expected")
 
     with _client(handler) as client, pytest.raises(ConfigError):
-        client.list_measurements()
+        client.list_assets()
 
 
 def test_error_detail_is_raised():
@@ -77,6 +85,7 @@ def test_delete_returns_none_on_204():
 def test_raw_endpoints_return_bytes():
     with _client(lambda _r: httpx.Response(200, content=b"PK\x03\x04"), org_id=1) as client:
         assert client.export_drawing_collection_kmz(5) == b"PK\x03\x04"
+        assert client.download_visura_pdf("job-9") == b"PK\x03\x04"
 
 
 def test_load_config_from_env(monkeypatch):
@@ -102,4 +111,6 @@ def test_mcp_server_registers_tools():
     from gridradar_api.mcp_server import mcp
 
     names = {tool.name for tool in asyncio.run(mcp.list_tools())}
-    assert {"list_orgs", "search_particella", "get_edist_saturation", "get_drawings"} <= names
+    assert {"list_orgs", "get_drawings", "search_visura", "get_visura_quota"} <= names
+    assert "get_edist_saturation" not in names
+    assert "search_particella" not in names

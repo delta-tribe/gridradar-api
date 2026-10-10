@@ -17,7 +17,7 @@ mostrata una sola volta.
 | Variabile | Obbligatoria | Descrizione |
 |-----------|--------------|-------------|
 | `GRIDRADAR_API_KEY` | sì | Chiave personale `gispv_…` |
-| `GRIDRADAR_ORG_ID` | no | Organizzazione predefinita per le chiamate `/orgs/{org_id}/…` (inviata anche come `X-Org-Id`) |
+| `GRIDRADAR_ORG_ID` | no | Organizzazione predefinita per le chiamate `/orgs/{org_id}/…` e le visure (inviata anche come `X-Org-Id`) |
 | `GRIDRADAR_API_URL` | no | Default `https://api.gridradar.it` |
 
 ## Client Python
@@ -27,8 +27,16 @@ from gridradar_api import GridRadarClient
 
 with GridRadarClient() as client:
     print(client.list_orgs())
-    particella = client.search_particella("L219", "12", "34")
-    saturazione = client.get_edist_saturation("TO")
+    drawings = client.get_drawings()
+    job = client.search_visura(
+        {
+            "province": "EXAMPLE",
+            "municipality": "Example Town",
+            "tipo_catasto": "F",
+            "sheet": "1",
+            "parcel": "2",
+        }
+    )
 ```
 
 ## Server MCP
@@ -46,8 +54,8 @@ Dopo `pip install gridradar-api`, aggiungi al client MCP:
 }
 ```
 
-Il server espone solo le chiamate dell'API pubblica: catasto, E-Distribuzione,
-catalogo GIS, misure, analisi di pendenza, disegni e asset della mappa.
+Il server espone solo le chiamate dell'API pubblica: organizzazioni e membri,
+disegni e asset della mappa, visure catastali.
 
 ## Sviluppo
 

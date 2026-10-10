@@ -12,11 +12,10 @@ from .client import GridRadarClient
 mcp = MCPServer(
     name="gridradar",
     instructions=(
-        "GridRadar public API: Italian cadastre (catasto), E-Distribuzione grid "
-        "saturation, GIS layer catalog, measurements, slope analysis, map drawings "
-        "and uploaded map assets. Authenticates with GRIDRADAR_API_KEY. "
-        "Org-scoped tools take org_id, falling back to GRIDRADAR_ORG_ID; "
-        "call list_orgs to find it."
+        "GridRadar public API: organization and member management, map drawings "
+        "and uploaded assets, cadastral visure (SISTER). Authenticates with "
+        "GRIDRADAR_API_KEY. Org-scoped tools take org_id, falling back to "
+        "GRIDRADAR_ORG_ID; call list_orgs to find it."
     ),
 )
 
@@ -38,114 +37,27 @@ def list_orgs() -> str:
 
 
 @mcp.tool()
-def list_province() -> str:
-    """List Italian provinces in the cadastral catalog."""
-    return _call("list_province")
+def get_org(org_id: int | None = None) -> str:
+    """Return one organization."""
+    return _call("get_org", org_id=org_id)
 
 
 @mcp.tool()
-def list_comuni(sigla_provincia: str) -> str:
-    """List the comuni of a province by its two-letter code (e.g. TO)."""
-    return _call("list_comuni", sigla_provincia)
+def list_members(org_id: int | None = None) -> str:
+    """List members of an organization."""
+    return _call("list_members", org_id=org_id)
 
 
 @mcp.tool()
-def list_fogli(codice_catastale: str) -> str:
-    """List the cadastral fogli of a comune by Belfiore code (e.g. L219)."""
-    return _call("list_fogli", codice_catastale)
+def add_member(payload: dict[str, Any], org_id: int | None = None) -> str:
+    """Add or invite a member. Payload matches POST /orgs/{org_id}/members."""
+    return _call("add_member", payload, org_id=org_id)
 
 
 @mcp.tool()
-def get_comune(codice_catastale: str) -> str:
-    """Return a comune's details by Belfiore code."""
-    return _call("get_comune", codice_catastale)
-
-
-@mcp.tool()
-def search_particella(
-    comune: str,
-    foglio: str,
-    particella: str,
-    sezione: str | None = None,
-) -> str:
-    """Find a cadastral parcel (geometry included) by comune code, foglio and particella."""
-    return _call("search_particella", comune, foglio, particella, sezione)
-
-
-@mcp.tool()
-def search_particella_at_point(lon: float, lat: float) -> str:
-    """Find the cadastral parcel containing a WGS84 lon/lat point."""
-    return _call("search_particella_at_point", lon, lat)
-
-
-@mcp.tool()
-def search_particelle_batch(payload: dict[str, Any]) -> str:
-    """Look up several parcels at once. Payload matches POST /catasto/ricerca/batch."""
-    return _call("search_particelle_batch", payload)
-
-
-@mcp.tool()
-def get_inspire_parcel(inspire_id: str) -> str:
-    """Return a cadastral parcel by INSPIRE identifier."""
-    return _call("get_inspire_parcel", inspire_id)
-
-
-@mcp.tool()
-def list_edist_periods() -> str:
-    """List the available E-Distribuzione data periods."""
-    return _call("list_edist_periods")
-
-
-@mcp.tool()
-def get_edist_saturation(
-    sigla: str,
-    periodo: str | None = None,
-    include_inversion: bool | None = None,
-) -> str:
-    """Return E-Distribuzione primary substation saturation for a province."""
-    return _call("get_edist_saturation", sigla, periodo, include_inversion)
-
-
-@mcp.tool()
-def get_edist_positions(sigla: str, periodo: str | None = None) -> str:
-    """Return E-Distribuzione primary substation positions for a province."""
-    return _call("get_edist_positions", sigla, periodo)
-
-
-@mcp.tool()
-def get_catalog() -> str:
-    """Return the GIS layer catalog visible to this key."""
-    return _call("get_catalog")
-
-
-@mcp.tool()
-def resolve_catalog(payload: dict[str, Any]) -> str:
-    """Resolve catalog layer ids to connection descriptors. Payload matches POST /gis/catalog/resolve."""
-    return _call("resolve_catalog", payload)
-
-
-@mcp.tool()
-def list_measurements(org_id: int | None = None) -> str:
-    """List saved measurements of an organization."""
-    return _call("list_measurements", org_id=org_id)
-
-
-@mcp.tool()
-def create_measurement(payload: dict[str, Any], org_id: int | None = None) -> str:
-    """Create a measurement. Payload matches POST /orgs/{org_id}/measurements."""
-    return _call("create_measurement", payload, org_id=org_id)
-
-
-@mcp.tool()
-def delete_measurement(measurement_id: int, org_id: int | None = None) -> str:
-    """Delete a measurement."""
-    return _call("delete_measurement", measurement_id, org_id=org_id)
-
-
-@mcp.tool()
-def analyze_slope(payload: dict[str, Any], org_id: int | None = None) -> str:
-    """Slope and elevation statistics over a polygon. Payload matches POST /orgs/{org_id}/analyses/slope."""
-    return _call("analyze_slope", payload, org_id=org_id)
+def get_subscription(org_id: int | None = None) -> str:
+    """Return the organization's subscription summary."""
+    return _call("get_subscription", org_id=org_id)
 
 
 @mcp.tool()
@@ -190,6 +102,36 @@ def list_assets(org_id: int | None = None) -> str:
 def get_asset(asset_id: int, org_id: int | None = None) -> str:
     """Return one uploaded map asset."""
     return _call("get_asset", asset_id, org_id=org_id)
+
+
+@mcp.tool()
+def search_visura(payload: dict[str, Any], org_id: int | None = None) -> str:
+    """Enqueue a parcel visura. Payload matches POST /sister/cadastral/search."""
+    return _call("search_visura", payload, org_id=org_id)
+
+
+@mcp.tool()
+def search_visura_by_subject(payload: dict[str, Any], org_id: int | None = None) -> str:
+    """Enqueue a subject visura. Payload matches POST /sister/cadastral/subject-search."""
+    return _call("search_visura_by_subject", payload, org_id=org_id)
+
+
+@mcp.tool()
+def get_visura_quota(org_id: int | None = None) -> str:
+    """Return remaining visura credits for the organization."""
+    return _call("get_visura_quota", org_id=org_id)
+
+
+@mcp.tool()
+def list_visura_jobs(org_id: int | None = None) -> str:
+    """List visura jobs for the organization."""
+    return _call("list_visura_jobs", org_id=org_id)
+
+
+@mcp.tool()
+def get_visura_job(job_id: str, org_id: int | None = None) -> str:
+    """Return the status of one visura job."""
+    return _call("get_visura_job", job_id, org_id=org_id)
 
 
 def main() -> None:

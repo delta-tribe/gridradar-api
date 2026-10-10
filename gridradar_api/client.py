@@ -103,146 +103,58 @@ class GridRadarClient:
         """List the organizations the key's user belongs to (also a key check)."""
         return self._request("GET", "/orgs")
 
-    # Catasto
+    def get_org(self, org_id: int | None = None) -> dict[str, Any]:
+        """Return one organization the key can access."""
+        org = self._org(org_id)
+        return self._request("GET", f"/orgs/{org}", org_id=org)
 
-    def list_province(self) -> list[dict[str, Any]]:
-        """List Italian provinces in the cadastral catalog."""
-        return self._request("GET", "/catasto/catalog/province")
+    def update_org(self, payload: dict[str, Any], org_id: int | None = None) -> dict[str, Any]:
+        """Update organization fields the caller is allowed to change."""
+        org = self._org(org_id)
+        return self._request("PATCH", f"/orgs/{org}", org_id=org, json=payload)
 
-    def list_comuni(self, sigla_provincia: str) -> list[dict[str, Any]]:
-        """List the comuni of a province (e.g. ``"TO"``)."""
-        return self._request("GET", f"/catasto/catalog/province/{sigla_provincia}/comuni")
+    def list_members(self, org_id: int | None = None) -> list[dict[str, Any]]:
+        """List members of an organization."""
+        org = self._org(org_id)
+        return self._request("GET", f"/orgs/{org}/members", org_id=org)
 
-    def list_fogli(self, codice_catastale: str) -> list[dict[str, Any]]:
-        """List the fogli of a comune by Belfiore code (e.g. ``"L219"``)."""
-        return self._request("GET", f"/catasto/catalog/comuni/{codice_catastale}/fogli")
+    def add_member(self, payload: dict[str, Any], org_id: int | None = None) -> dict[str, Any]:
+        """Add or invite a member. Payload matches ``AddMemberRequest``."""
+        org = self._org(org_id)
+        return self._request("POST", f"/orgs/{org}/members", org_id=org, json=payload)
 
-    def get_comune(self, codice_catastale: str) -> dict[str, Any]:
-        """Return a comune's details by Belfiore code."""
-        return self._request("GET", f"/catasto/comuni/{codice_catastale}")
-
-    def search_particella(
-        self,
-        comune: str,
-        foglio: str,
-        particella: str,
-        sezione: str | None = None,
+    def update_member(
+        self, member_id: int, payload: dict[str, Any], org_id: int | None = None
     ) -> dict[str, Any]:
-        """Find one cadastral parcel by comune, foglio and particella."""
-        return self._request(
-            "GET",
-            "/catasto/ricerca",
-            params={
-                "comune": comune,
-                "foglio": foglio,
-                "particella": particella,
-                "sezione": sezione,
-            },
-        )
-
-    def search_particella_at_point(self, lon: float, lat: float) -> dict[str, Any]:
-        """Find the cadastral parcel containing a WGS84 point."""
-        return self._request("GET", "/catasto/ricerca/punto", params={"lon": lon, "lat": lat})
-
-    def search_particelle_batch(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Look up several parcels at once. Payload matches ``BatchRicercaRequest``."""
-        return self._request("POST", "/catasto/ricerca/batch", json=payload)
-
-    def get_inspire_parcel(self, inspire_id: str) -> dict[str, Any]:
-        """Return a parcel by INSPIRE identifier."""
-        return self._request("GET", "/catasto/inspire", params={"id": inspire_id})
-
-    # E-Distribuzione
-
-    def list_edist_periods(self) -> list[dict[str, Any]]:
-        """List the available E-Distribuzione data periods."""
-        return self._request("GET", "/edist/catalog/periodi")
-
-    def get_edist_saturation(
-        self,
-        sigla: str,
-        periodo: str | None = None,
-        include_inversion: bool | None = None,
-    ) -> dict[str, Any]:
-        """Return grid saturation for a province."""
-        return self._request(
-            "GET",
-            f"/edist/province/{sigla}/saturazione",
-            params={"periodo": periodo, "include_inversion": include_inversion},
-        )
-
-    def get_edist_positions(self, sigla: str, periodo: str | None = None) -> dict[str, Any]:
-        """Return primary substation positions for a province."""
-        return self._request(
-            "GET",
-            f"/edist/province/{sigla}/posizioni",
-            params={"periodo": periodo},
-        )
-
-    # GIS catalog and proxy
-
-    def get_catalog_version(self) -> dict[str, Any]:
-        """Return the GIS layer catalog version."""
-        return self._request("GET", "/gis/catalog/version")
-
-    def get_catalog(self) -> dict[str, Any]:
-        """Return the GIS layer catalog visible to the key."""
-        return self._request("GET", "/gis/catalog")
-
-    def resolve_catalog(self, payload: dict[str, Any]) -> dict[str, Any]:
-        """Resolve catalog layers to connection descriptors (WMS/WFS/etc.)."""
-        return self._request("POST", "/gis/catalog/resolve", json=payload)
-
-    def proxy_get(self, path: str, params: dict[str, Any] | None = None) -> bytes:
-        """Fetch a GIS resource through the authenticated proxy; returns raw bytes."""
-        return self._request("GET", f"/proxy/{path.lstrip('/')}", params=params, raw=True)
-
-    # Measurements
-
-    def list_measurements(self, org_id: int | None = None) -> list[dict[str, Any]]:
-        """List saved measurements of an organization."""
-        org = self._org(org_id)
-        return self._request("GET", f"/orgs/{org}/measurements", org_id=org)
-
-    def get_measurement(self, measurement_id: int, org_id: int | None = None) -> dict[str, Any]:
-        """Return one measurement."""
-        org = self._org(org_id)
-        return self._request("GET", f"/orgs/{org}/measurements/{measurement_id}", org_id=org)
-
-    def create_measurement(
-        self, payload: dict[str, Any], org_id: int | None = None
-    ) -> dict[str, Any]:
-        """Create a measurement. Payload matches ``MeasurementCreateRequest``."""
-        org = self._org(org_id)
-        return self._request("POST", f"/orgs/{org}/measurements", org_id=org, json=payload)
-
-    def update_measurement(
-        self, measurement_id: int, payload: dict[str, Any], org_id: int | None = None
-    ) -> dict[str, Any]:
-        """Update a measurement. Payload matches ``MeasurementUpdateRequest``."""
+        """Update a member's role."""
         org = self._org(org_id)
         return self._request(
-            "PATCH", f"/orgs/{org}/measurements/{measurement_id}", org_id=org, json=payload
+            "PATCH", f"/orgs/{org}/members/{member_id}", org_id=org, json=payload
         )
 
-    def delete_measurement(self, measurement_id: int, org_id: int | None = None) -> None:
-        """Delete a measurement."""
+    def remove_member(self, member_id: int, org_id: int | None = None) -> None:
+        """Remove a member from the organization."""
         org = self._org(org_id)
-        self._request("DELETE", f"/orgs/{org}/measurements/{measurement_id}", org_id=org)
+        self._request("DELETE", f"/orgs/{org}/members/{member_id}", org_id=org)
 
-    # Slope analysis
-
-    def analyze_slope(self, payload: dict[str, Any], org_id: int | None = None) -> dict[str, Any]:
-        """Run slope statistics over a polygon. Payload matches ``SlopeAnalysisRequest``."""
+    def list_invitations(self, org_id: int | None = None) -> list[dict[str, Any]]:
+        """List pending member invitations (tokens are never returned)."""
         org = self._org(org_id)
-        return self._request("POST", f"/orgs/{org}/analyses/slope", org_id=org, json=payload)
+        return self._request("GET", f"/orgs/{org}/invitations", org_id=org)
 
-    def slope_raster(self, payload: dict[str, Any], org_id: int | None = None) -> bytes:
-        """Render the slope raster for a polygon; returns PNG bytes."""
+    def resend_invitation(self, invitation_id: int, org_id: int | None = None) -> dict[str, Any]:
+        """Resend a pending invitation email."""
         org = self._org(org_id)
         return self._request(
-            "POST", f"/orgs/{org}/analyses/slope/raster", org_id=org, json=payload, raw=True
+            "POST",
+            f"/orgs/{org}/invitations/{invitation_id}/resend",
+            org_id=org,
         )
+
+    def get_subscription(self, org_id: int | None = None) -> dict[str, Any]:
+        """Return the organization's subscription summary."""
+        org = self._org(org_id)
+        return self._request("GET", f"/orgs/{org}/subscription", org_id=org)
 
     # Map drawings
 
@@ -368,3 +280,39 @@ class GridRadarClient:
         """Delete a map asset."""
         org = self._org(org_id)
         self._request("DELETE", f"/orgs/{org}/assets/{asset_id}", org_id=org)
+
+    # Visure (SISTER)
+
+    def search_visura(
+        self, payload: dict[str, Any], org_id: int | None = None
+    ) -> dict[str, Any]:
+        """Enqueue a parcel visura. Payload matches ``SisterParcelSearchRequest``."""
+        org = self._org(org_id)
+        return self._request("POST", "/sister/cadastral/search", org_id=org, json=payload)
+
+    def search_visura_by_subject(
+        self, payload: dict[str, Any], org_id: int | None = None
+    ) -> dict[str, Any]:
+        """Enqueue a subject (codice fiscale) visura. Payload matches ``SisterSubjectSearchRequest``."""
+        org = self._org(org_id)
+        return self._request("POST", "/sister/cadastral/subject-search", org_id=org, json=payload)
+
+    def get_visura_quota(self, org_id: int | None = None) -> dict[str, Any]:
+        """Return remaining visura credits for the organization."""
+        org = self._org(org_id)
+        return self._request("GET", "/sister/quota", org_id=org)
+
+    def list_visura_jobs(self, org_id: int | None = None) -> list[dict[str, Any]]:
+        """List visura jobs for the organization."""
+        org = self._org(org_id)
+        return self._request("GET", "/sister/jobs", org_id=org)
+
+    def get_visura_job(self, job_id: str, org_id: int | None = None) -> dict[str, Any]:
+        """Return the status (and result when ready) of one visura job."""
+        org = self._org(org_id)
+        return self._request("GET", f"/sister/jobs/{job_id}", org_id=org)
+
+    def download_visura_pdf(self, job_id: str, org_id: int | None = None) -> bytes:
+        """Download the PDF for a completed visura job."""
+        org = self._org(org_id)
+        return self._request("GET", f"/sister/jobs/{job_id}/pdf", org_id=org, raw=True)
