@@ -49,7 +49,10 @@ with GridRadarClient() as client:
 ```
 
 `list_catalog_layers` espone solo metadati (`id`, descrizione, geoportale
-`source_url`): mai URL WMS/ArcGIS. Guida completa dei metodi:
+`source_url`): mai URL WMS/ArcGIS. I gruppi del catalogo possono essere annidati
+a più livelli e le fonti raccolte in cartelle: ogni riga ha `path`, i nomi dalla
+cartella esterna al gruppo che contiene il layer. `get_catalog(nested=True)`
+restituisce l'albero completo. Guida completa dei metodi:
 https://api.gridradar.it/public/docs
 
 ## Server MCP

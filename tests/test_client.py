@@ -58,9 +58,20 @@ def test_org_scoped_call_uses_default_org_as_path_and_header():
     assert json.loads(request.content) == {"name": "site"}
 
 
+def _catalog_layer(layer_id: str) -> dict:
+    return {
+        "id": layer_id,
+        "name": f"Layer {layer_id}",
+        "description": None,
+        "source_url": None,
+        "enabled": True,
+    }
+
+
 def test_list_catalog_layers_flattens_tree_without_service_urls():
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/gis/catalog"
+        assert request.url.params.get("nested") == "true"
         return httpx.Response(
             200,
             json={
@@ -111,6 +122,7 @@ def test_list_catalog_layers_flattens_tree_without_service_urls():
             "source_name": "Example Geoportal",
             "subgroup_id": None,
             "subgroup_name": None,
+            "path": ["Example Geoportal"],
             "enabled": True,
         },
         {
@@ -122,9 +134,70 @@ def test_list_catalog_layers_flattens_tree_without_service_urls():
             "source_name": "Example Geoportal",
             "subgroup_id": "sg1",
             "subgroup_name": "Subgroup",
+            "path": ["Example Geoportal", "Subgroup"],
             "enabled": True,
         },
     ]
+
+
+def test_list_catalog_layers_walks_folders_and_deep_groups():
+    def handler(request: httpx.Request) -> httpx.Response:
+        return httpx.Response(
+            200,
+            json={
+                "catalog_version": "abc",
+                "sources": [
+                    {
+                        "id": "example_source",
+                        "name": "Example Geoportal",
+                        "path": [{"id": "example_folder", "name": "Example folder"}],
+                        "subgroups": [
+                            {
+                                "id": "plan",
+                                "name": "Plan",
+                                "layers": [],
+                                "subgroups": [
+                                    {
+                                        "id": "sheet",
+                                        "name": "Sheet",
+                                        "layers": [_catalog_layer("sheet_layer")],
+                                        "subgroups": [
+                                            {
+                                                "id": "theme",
+                                                "name": "Theme",
+                                                "layers": [_catalog_layer("deep_layer")],
+                                            }
+                                        ],
+                                    }
+                                ],
+                            }
+                        ],
+                    }
+                ],
+            },
+        )
+
+    with _client(handler) as client:
+        rows = client.list_catalog_layers()
+
+    assert [(row["id"], row["subgroup_id"], row["path"]) for row in rows] == [
+        ("sheet_layer", "sheet", ["Example folder", "Example Geoportal", "Plan", "Sheet"]),
+        (
+            "deep_layer",
+            "theme",
+            ["Example folder", "Example Geoportal", "Plan", "Sheet", "Theme"],
+        ),
+    ]
+    assert {row["source_id"] for row in rows} == {"example_source"}
+
+
+def test_get_catalog_defaults_to_two_level_shape():
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert "nested" not in request.url.params
+        return httpx.Response(200, json={"catalog_version": "abc", "sources": []})
+
+    with _client(handler) as client:
+        assert client.get_catalog() == {"catalog_version": "abc", "sources": []}
 
 
 def test_create_layer_selection_posts_org_path():

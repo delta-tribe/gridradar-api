@@ -158,9 +158,16 @@ class GridRadarClient:
 
     # Layer catalog (metadata only — no WMS/ArcGIS connection URLs)
 
-    def get_catalog(self) -> dict[str, Any]:
-        """Return the layer catalog tree (ids, names, descriptions, geoportal pages)."""
-        return self._request("GET", "/gis/catalog")
+    def get_catalog(self, nested: bool = False) -> dict[str, Any]:
+        """Return the layer catalog tree (ids, names, descriptions, geoportal pages).
+
+        Each source has ``path``, the folders that hold it (outermost first). With
+        ``nested=True`` subgroups keep their own ``subgroups`` at any depth; otherwise
+        deeper groups come back as first-level subgroups named after their full path.
+        """
+        return self._request(
+            "GET", "/gis/catalog", params={"nested": "true"} if nested else None
+        )
 
     def get_catalog_version(self) -> dict[str, Any]:
         """Return the current catalog version hash."""
@@ -171,42 +178,41 @@ class GridRadarClient:
 
         Each row includes ``id``, ``name``, ``description``, ``source_url``
         (reference geoportal page when known), plus ``source_id`` /
-        ``source_name`` and optional subgroup fields. No service endpoints.
+        ``source_name``, the group that holds the layer (``subgroup_id`` /
+        ``subgroup_name``, ``None`` for layers directly under the source) and
+        ``path``: the names from the outermost folder down to that group.
+        No service endpoints.
         """
-        catalog = self.get_catalog()
+        catalog = self.get_catalog(nested=True)
         rows: list[dict[str, Any]] = []
-        for source in catalog.get("sources") or []:
-            source_id = source.get("id")
-            source_name = source.get("name")
-            for layer in source.get("layers") or []:
+
+        def visit(
+            group: dict[str, Any],
+            source: dict[str, Any],
+            holder: dict[str, Any] | None,
+            path: list[str],
+        ) -> None:
+            for layer in group.get("layers") or []:
                 rows.append(
                     {
                         "id": layer.get("id"),
                         "name": layer.get("name"),
                         "description": layer.get("description"),
                         "source_url": layer.get("source_url"),
-                        "source_id": source_id,
-                        "source_name": source_name,
-                        "subgroup_id": None,
-                        "subgroup_name": None,
+                        "source_id": source.get("id"),
+                        "source_name": source.get("name"),
+                        "subgroup_id": holder.get("id") if holder else None,
+                        "subgroup_name": holder.get("name") if holder else None,
+                        "path": path,
                         "enabled": layer.get("enabled", True),
                     }
                 )
-            for subgroup in source.get("subgroups") or []:
-                for layer in subgroup.get("layers") or []:
-                    rows.append(
-                        {
-                            "id": layer.get("id"),
-                            "name": layer.get("name"),
-                            "description": layer.get("description"),
-                            "source_url": layer.get("source_url"),
-                            "source_id": source_id,
-                            "source_name": source_name,
-                            "subgroup_id": subgroup.get("id"),
-                            "subgroup_name": subgroup.get("name"),
-                            "enabled": layer.get("enabled", True),
-                        }
-                    )
+            for subgroup in group.get("subgroups") or []:
+                visit(subgroup, source, subgroup, [*path, subgroup.get("name")])
+
+        for source in catalog.get("sources") or []:
+            folders = [folder.get("name") for folder in source.get("path") or []]
+            visit(source, source, None, [*folders, source.get("name")])
         return rows
 
     # Layer selections (saved collections of layer ids)

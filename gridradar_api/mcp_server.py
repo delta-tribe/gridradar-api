@@ -65,15 +65,19 @@ def get_subscription(org_id: int | None = None) -> str:
 
 
 @mcp.tool()
-def get_catalog() -> str:
-    """Return the layer catalog tree (metadata only: no WMS/ArcGIS service URLs)."""
-    return _call("get_catalog")
+def get_catalog(nested: bool = False) -> str:
+    """Return the layer catalog tree (metadata only: no WMS/ArcGIS service URLs).
+
+    nested=True keeps groups nested at any depth; each source lists its folders in path.
+    """
+    return _call("get_catalog", nested=nested)
 
 
 @mcp.tool()
 def list_catalog_layers() -> str:
-    """Flat list of layers: id, name, description, source_url, source_name.
+    """Flat list of layers: id, name, description, source_url, source_name, path.
 
+    path is the group names from the outermost folder down to the layer's group.
     Use this to discover which layers match a user query before creating a
     layer selection. source_url is the reference geoportal page, not a GIS endpoint.
     """
